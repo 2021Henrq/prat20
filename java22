@@ -1,0 +1,64 @@
+import com.fazecast.jserialcomm.SerialPort;
+import java.io.InputStream;
+import java.util.Scanner;
+
+public class MonitorTemperaturaJava {
+    
+    // Nome da porta serial do Arduino. (Altere para o seu ambiente)
+    private static final String PORT_NAME = "COM3"; 
+    private static final int BAUDRATE = 9600;
+
+    public static void main(String[] args) {
+        
+        SerialPort comPort = SerialPort.getCommPort(PORT_NAME);
+        comPort.setBaudRate(BAUDRATE);
+
+        if (!comPort.openPort()) {
+            System.err.println("Erro: Nao foi possivel abrir a porta " + PORT_NAME);
+            return;
+        }
+
+        System.out.println("--- Monitor de Temperatura CC (Java) ---");
+        System.out.println("Porta " + PORT_NAME + " aberta. Lendo dados...");
+
+        // Configura para ler os dados de entrada
+        try (InputStream inputStream = comPort.getInputStream();
+             Scanner scanner = new Scanner(inputStream)) {
+
+            // Loop principal para leitura contínua
+            while (true) {
+                if (scanner.hasNextLine()) {
+                    String linha = scanner.nextLine();
+                    
+                    // A linha do Arduino vem no formato: "Temperatura,Status" (ex: 31.25,ON)
+                    String[] partes = linha.split(",");
+                    
+                    if (partes.length == 2) {
+                        try {
+                            String temperaturaStr = partes[0];
+                            String statusRele = partes[1].trim();
+
+                            // Exibe o status
+                            System.out.print("\r[TEMP: " + temperaturaStr + "°C] - [RELE: " + statusRele + "]");
+                            
+                            // Adiciona alerta visual no console se estiver ligado
+                            if (statusRele.equals("ON")) {
+                                System.out.print(" ** ALERTA: LIMITE EXCEDIDO! **");
+                            }
+                        } catch (Exception e) {
+                            // Ignora linhas mal formatadas
+                        }
+                    }
+                }
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        } finally {
+            if (comPort.isOpen()) {
+                comPort.closePort();
+                System.out.println("\nConexao encerrada.");
+            }
+        }
+    }
+}
